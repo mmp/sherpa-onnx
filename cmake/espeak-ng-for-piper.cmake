@@ -50,6 +50,21 @@ function(download_espeak_ng_for_piper)
     message(STATUS "Downloading espeak-ng from ${espeak_ng_URL}")
     FetchContent_Populate(espeak_ng)
   endif()
+
+  # MSVC does not define __has_include_next, and MSVC 14.52 rejects the
+  # compat headers' "#if __has_include_next(...)". This adds the guard that
+  # upstream espeak-ng later added to these headers.
+  set(_has_include_next_guard "#ifndef __has_include_next\n#define __has_include_next(header) 0\n#endif\n\n")
+  foreach(h unistd.h getopt.h endian.h)
+    set(_compat_header ${espeak_ng_SOURCE_DIR}/src/include/compat/${h})
+    file(READ ${_compat_header} _contents)
+    string(FIND "${_contents}" "#ifndef __has_include_next" _guarded)
+    if(_guarded EQUAL -1)
+      string(REPLACE "#if __has_include_next(" "${_has_include_next_guard}#if __has_include_next(" _contents "${_contents}")
+      file(WRITE ${_compat_header} "${_contents}")
+    endif()
+  endforeach()
+
   message(STATUS "espeak-ng is downloaded to ${espeak_ng_SOURCE_DIR}")
   message(STATUS "espeak-ng binary dir is ${espeak_ng_BINARY_DIR}")
 
